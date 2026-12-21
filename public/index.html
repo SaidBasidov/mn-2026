@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>2026</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font:500 16px/1.45 system-ui,sans-serif}
+main{display:grid;position:fixed;inset:0;place-content:center;justify-items:center;gap:22px;text-align:center;padding:24px}
+p{max-width:22em;margin:0;text-wrap:balance}
+#track{width:152px;height:2px;border-radius:2px;background:#ffffff27;overflow:hidden}
+#bar{height:100%;transform-origin:left;transform:scaleX(.02);background:white;transition:transform .32s ease}
+iframe{position:fixed;top:env(safe-area-inset-top,0);left:0;border:0;width:100%;height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));background:black}
+button{font:inherit;cursor:pointer;color:black;background:white;min-height:46px;padding:8px 23px;border:0;border-radius:50px}
+</style>
+</head>
+<body>
+<main><div id="track" role="progressbar" aria-label="Загрузка"><div id="bar"></div></div><p id="message" role="status" hidden></p><button id="again" hidden>Повторить</button></main>
+<script>
+'use strict';
+const files = ["s-00.bin","s-01.bin","s-02.bin","s-03.bin","s-04.bin","s-05.bin","s-06.bin","s-07.bin","s-08.bin","s-09.bin","s-10.bin","s-11.bin","s-12.bin","s-13.bin","s-14.bin","s-15.bin","s-16.bin","s-17.bin","s-18.bin","s-19.bin","s-20.bin","s-21.bin","s-22.bin","s-23.bin","s-24.bin","s-25.bin","s-26.bin","s-27.bin","s-28.bin","s-29.bin","s-30.bin","s-31.bin","s-32.bin","s-33.bin","s-34.bin","s-35.bin","s-36.bin"];
+const bar=document.querySelector('#bar'),msg=document.querySelector('#message'),track=document.querySelector('#track'),again=document.querySelector('#again')
+function note(s,retry=false){
+ track.hidden=true;msg.textContent=s;msg.hidden=false;again.hidden=!retry
+}
+again.onclick=()=>location.reload()
+window.addEventListener('hashchange',()=>location.reload())
+async function enter(){
+ const keyText=location.hash.slice(1)
+ if(!/^[a-zA-Z0-9_-]{43}$/.test(keyText))return note('Открой полную ссылку, которую тебе отправили.')
+ if(!window.crypto?.subtle||!window.DecompressionStream)return note('Открой полную ссылку в актуальной версии Safari или Chrome.')
+ const key=await crypto.subtle.importKey('raw', Uint8Array.from(atob(keyText.replace(/-/g,'+').replace(/_/g,'/')+'='),s=>s.charCodeAt(0)),{name:'AES-GCM'},false,['decrypt'])
+ let next=0,done=0
+ const blocks=[]
+ const worker=async()=>{
+  while(next<files.length){
+   const i=next++,res=await fetch('./'+files[i],{credentials:'omit',referrerPolicy:'no-referrer'})
+   if(!res.ok)throw Error('network')
+   const bytes=new Uint8Array(await res.arrayBuffer())
+   blocks[i]=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(files[i])},key,bytes.subarray(12))
+   bar.style.transform='scaleX('+(++done/files.length*.94)+')'
+  }
+ }
+ await Promise.all([worker(),worker(),worker()])
+ const packed=new Blob(blocks);blocks.length=0
+ const stream=packed.stream().pipeThrough(new DecompressionStream('gzip'))
+ const html=await new Response(stream,{headers:{'Content-Type':'text/html;charset=utf-8'}}).blob()
+ const url=URL.createObjectURL(html)
+ const frame=document.createElement('iframe')
+ frame.title='2026';frame.allow='autoplay';frame.referrerPolicy='no-referrer'
+ frame.onload=()=>{URL.revokeObjectURL(url);document.querySelector('main').remove()}
+ frame.src=url;bar.style.transform='scaleX(1)';document.body.appendChild(frame)
+}
+enter().catch(err=>note(err.name==='OperationError'?'Проверь, полностью ли скопирована ссылка.':'Загрузка прервалась. Проверь соединение и попробуй ещё раз.',true))
+</script>
+</body></html>
